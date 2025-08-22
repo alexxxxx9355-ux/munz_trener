@@ -1,0 +1,2455 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тренажёр продавца • Thomas Münz / Zenden</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0a0a;
+            --bg-card: #1a1a1a;
+            --bg-surface: #252525;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --text-muted: #666666;
+            --accent: #00ff94;
+            --accent-hover: #00e085;
+            --border: #333333;
+            --border-light: #2a2a2a;
+            --radius: 16px;
+            --radius-small: 8px;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .header {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px 32px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            position: relative;
+        }
+
+        .fullscreen-toggle {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s ease;
+            display: none;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .fullscreen-toggle:hover {
+            border-color: var(--accent);
+            color: var(--text-primary);
+        }
+
+        .fullscreen-toggle.visible {
+            display: flex;
+        }
+
+        body.fullscreen-mode {
+            overflow: hidden;
+        }
+
+        .container.fullscreen-mode {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            max-width: none;
+            padding: 0;
+            z-index: 9999;
+            background: var(--bg-primary);
+        }
+
+        .container.fullscreen-mode .header {
+            margin-bottom: 0;
+            border-radius: 0;
+            border: none;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .container.fullscreen-mode .content {
+            height: calc(100vh - 100px);
+            overflow-y: auto;
+            border-radius: 0;
+            border: none;
+        }
+
+        .container.fullscreen-mode .footer {
+            display: none;
+        }
+
+        /* Свайп индикаторы */
+        .swipe-indicator {
+            position: fixed;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(0, 255, 148, 0.3);
+            color: var(--accent);
+            padding: 12px 8px;
+            border-radius: 8px;
+            font-size: 24px;
+            z-index: 1000;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .swipe-indicator.left {
+            left: 20px;
+        }
+
+        .swipe-indicator.right {
+            right: 20px;
+        }
+
+        .swipe-indicator.active {
+            opacity: 1;
+        }
+
+        /* Анимация вибрации */
+        @keyframes vibrate {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-2px); }
+            75% { transform: translateX(2px); }
+        }
+
+        .vibrate {
+            animation: vibrate 0.3s ease-in-out;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .help-btn {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .help-btn:hover {
+            border-color: var(--accent);
+            color: var(--text-primary);
+        }
+
+        .nav {
+            display: flex;
+            gap: 4px;
+            background: var(--bg-surface);
+            padding: 4px;
+            border-radius: 12px;
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .nav-btn.active {
+            background: var(--accent);
+            color: var(--bg-primary);
+        }
+
+        .nav-btn:hover:not(.active) {
+            background: var(--bg-card);
+            color: var(--text-primary);
+        }
+
+        .content {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 32px;
+            min-height: 500px;
+        }
+
+        .section {
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        .section h2 {
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 32px;
+            color: var(--text-primary);
+        }
+
+        /* KPI */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .kpi-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            padding: 24px;
+            transition: all 0.2s ease;
+        }
+
+        .kpi-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .kpi-card h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .input-group input {
+            width: 140px;
+            padding: 12px 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-small);
+            color: var(--text-primary);
+            font-size: 15px;
+            transition: border-color 0.2s ease;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .input-group span {
+            color: var(--text-muted);
+            font-weight: 500;
+            font-size: 18px;
+        }
+
+        .result {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--accent);
+            margin-top: 12px;
+            padding: 12px;
+            background: rgba(0, 255, 148, 0.1);
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        /* Тесты */
+        .test-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 32px;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .test-controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .test-controls select {
+            padding: 12px 16px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-small);
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        .btn {
+            background: var(--accent);
+            color: var(--bg-primary);
+            border: none;
+            padding: 12px 24px;
+            border-radius: var(--radius-small);
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.2s ease;
+        }
+
+        .btn:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-card);
+            border-color: var(--accent);
+        }
+
+        .test-bottom-controls {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            padding: 24px;
+            background: var(--bg-surface);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .question {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+            transition: all 0.2s ease;
+        }
+
+        .question:hover {
+            border-color: var(--accent);
+        }
+
+        .question h3 {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            font-size: 16px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .question-number {
+            background: var(--accent);
+            color: var(--bg-primary);
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+
+        .question-type {
+            background: var(--bg-card);
+            color: var(--text-muted);
+            padding: 6px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+            margin-left: auto;
+        }
+
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .option {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .option:hover {
+            border-color: var(--accent);
+            transform: translateX(4px);
+        }
+
+        .option.selected {
+            border-color: var(--accent);
+            background: rgba(0, 255, 148, 0.1);
+        }
+
+        .option input[type="radio"], .option input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            accent-color: var(--accent);
+        }
+
+        .option label {
+            cursor: pointer;
+            flex: 1;
+            font-weight: 500;
+            color: var(--text-primary);
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .option.correct-answer {
+            border-color: var(--accent);
+            background: rgba(0, 255, 148, 0.15);
+        }
+
+        .option.correct-answer::after {
+            content: "✓";
+            position: absolute;
+            right: 20px;
+            color: var(--accent);
+            font-weight: bold;
+            font-size: 20px;
+        }
+
+        .option.wrong-answer {
+            border-color: #ff4040;
+            background: rgba(255, 64, 64, 0.15);
+        }
+
+        .option.wrong-answer::after {
+            content: "✗";
+            position: absolute;
+            right: 20px;
+            color: #ff4040;
+            font-weight: bold;
+            font-size: 20px;
+        }
+
+        .test-result {
+            background: linear-gradient(135deg, rgba(0, 255, 148, 0.1) 0%, rgba(0, 255, 148, 0.05) 100%);
+            border: 1px solid var(--accent);
+            border-radius: 12px;
+            padding: 32px;
+            margin-top: 24px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        .test-result.poor {
+            background: linear-gradient(135deg, rgba(255, 64, 64, 0.1) 0%, rgba(255, 64, 64, 0.05) 100%);
+            border-color: #ff4040;
+            color: #ff6b6b;
+        }
+
+        .test-result.average {
+            background: linear-gradient(135deg, rgba(255, 193, 7, 0.1) 0%, rgba(255, 193, 7, 0.05) 100%);
+            border-color: #ffc107;
+            color: #ffeb3b;
+        }
+
+        /* Шпаргалки */
+        .cheat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 32px;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .cheat-controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .search-input {
+            padding: 12px 16px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-small);
+            color: var(--text-primary);
+            width: 250px;
+            font-size: 14px;
+            transition: border-color 0.2s ease;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .search-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .layout-controls {
+            display: flex;
+            gap: 2px;
+            background: var(--bg-surface);
+            padding: 2px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+        }
+
+        .layout-btn {
+            background: transparent;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            color: var(--text-secondary);
+            transition: all 0.2s ease;
+            min-width: 36px;
+        }
+
+        .layout-btn:hover {
+            background: var(--bg-card);
+            color: var(--text-primary);
+        }
+
+        .layout-btn.active {
+            background: var(--accent);
+            color: var(--bg-primary);
+        }
+
+        .category {
+            margin-bottom: 24px;
+        }
+
+        .category h3 {
+            color: var(--text-primary);
+            margin-bottom: 16px;
+            font-size: 18px;
+            font-weight: 600;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(74, 158, 255, 0.3);
+            position: relative;
+        }
+
+        .category h3::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            width: 60px;
+            height: 2px;
+            background: #4a9eff;
+            border-radius: 1px;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+        }
+
+        .info-grid.list-view {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .info-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-light);
+            border-left: 3px solid var(--accent);
+            border-radius: 8px;
+            padding: 16px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .info-card:hover {
+            border-left-color: var(--accent-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 255, 148, 0.1);
+        }
+
+        .info-grid.list-view .info-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+            padding: 16px 20px;
+        }
+
+        .info-grid.list-view .info-card .tag {
+            margin-bottom: 0;
+            margin-right: 12px;
+            flex-shrink: 0;
+        }
+
+        .info-grid.list-view .info-card .card-content {
+            flex: 1;
+        }
+
+        .info-grid.list-view .info-card strong {
+            margin-bottom: 4px;
+            margin-right: 8px;
+        }
+
+        .info-card.quiz-mode .card-content {
+            display: none;
+        }
+
+        .info-card.quiz-mode .tag {
+            display: none;
+        }
+
+        .info-card.quiz-mode .quiz-question {
+            display: block;
+        }
+
+        .info-card.quiz-mode .quiz-buttons {
+            display: flex;
+        }
+
+        .info-card.revealed .tag {
+            display: inline-block;
+        }
+
+        .info-card.revealed.correct {
+            border-left-color: var(--accent);
+            background: rgba(0, 255, 148, 0.08);
+        }
+
+        .info-card.revealed.incorrect {
+            border-left-color: #ff4040;
+            background: rgba(255, 64, 64, 0.08);
+        }
+
+        .info-card .tag {
+            background: var(--accent);
+            color: var(--bg-primary);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            display: inline-block;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .info-card .tag.wrong {
+            background: #ff4040;
+            color: white;
+        }
+
+        .info-card strong {
+            color: var(--text-primary);
+            font-size: 14px;
+            line-height: 1.3;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        .card-content {
+            font-size: 13px;
+            line-height: 1.4;
+            color: var(--text-secondary);
+        }
+
+        .quiz-question {
+            display: none;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+            font-size: 14px;
+            line-height: 1.3;
+        }
+
+        .quiz-buttons {
+            display: none;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .quiz-btn {
+            padding: 8px 16px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .quiz-btn:hover {
+            border-color: var(--accent);
+            transform: translateY(-1px);
+        }
+
+        .quiz-btn.correct {
+            background: var(--accent);
+            color: var(--bg-primary);
+        }
+
+        .quiz-btn.incorrect {
+            background: #ff4040;
+            color: white;
+        }
+
+        /* Статистика */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+
+        .stat-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 8px;
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        /* Модальное окно */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 32px;
+            max-width: 700px;
+            width: 100%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 24px;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 4px;
+            transition: all 0.2s ease;
+        }
+
+        .modal-close:hover {
+            background: var(--bg-surface);
+            color: var(--text-primary);
+        }
+
+        .instruction-section {
+            margin-bottom: 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .instruction-header {
+            padding: 16px 20px;
+            background: var(--bg-surface);
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .instruction-header:hover {
+            background: var(--bg-card);
+        }
+
+        .instruction-header h3 {
+            color: var(--accent);
+            font-size: 16px;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .instruction-toggle {
+            font-size: 18px;
+            color: var(--text-secondary);
+            transition: transform 0.2s ease;
+        }
+
+        .instruction-section.expanded .instruction-toggle {
+            transform: rotate(180deg);
+        }
+
+        .instruction-content {
+            padding: 0 20px;
+            max-height: 0;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .instruction-section.expanded .instruction-content {
+            padding: 16px 20px;
+            max-height: 500px;
+        }
+
+        .instruction-content p {
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+
+        .instruction-list {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .instruction-list li {
+            color: var(--text-primary);
+            margin-bottom: 8px;
+            padding-left: 24px;
+            position: relative;
+        }
+
+        .instruction-list li::before {
+            content: "→";
+            color: var(--accent);
+            position: absolute;
+            left: 0;
+            font-weight: bold;
+        }
+
+        .footer {
+            text-align: center;
+            color: var(--text-muted);
+            margin-top: 40px;
+            font-size: 14px;
+            padding: 24px;
+            border-top: 1px solid var(--border);
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 16px;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 20px;
+                padding: 20px;
+            }
+
+            .header-left {
+                flex-direction: column;
+                gap: 12px;
+                text-align: center;
+            }
+
+            .content {
+                padding: 20px;
+            }
+
+            .nav {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .kpi-grid, .info-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .test-header, .cheat-header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .cheat-controls {
+                flex-direction: column;
+                gap: 12px;
+            }
+
+            .layout-controls {
+                order: -1;
+                margin-bottom: 12px;
+                align-self: center;
+            }
+
+            .fullscreen-toggle {
+                order: -1;
+                margin-bottom: 12px;
+                align-self: center;
+            }
+
+            .search-input {
+                width: 100%;
+            }
+
+            .input-group input {
+                width: 100px;
+            }
+
+            .question h3 {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 12px;
+            }
+
+            .question-type {
+                margin-left: 0;
+            }
+
+            .info-card {
+                padding: 12px;
+            }
+
+            .option {
+                padding: 12px 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-left">
+                <h1>Тренажёр продавца • Thomas Münz / Zenden</h1>
+                <button class="help-btn" onclick="openInstructions()">
+                    <span>❓</span>
+                    Как пользоваться
+                </button>
+                <button class="fullscreen-toggle" id="fullscreenToggle" onclick="toggleFullscreen()">
+                    <span>⛶</span>
+                    Полный экран
+                </button>
+            </div>
+            <div class="nav">
+                <button class="nav-btn" onclick="showSection('cheat')">Шпаргалка</button>
+                <button class="nav-btn" onclick="showSection('test')">Тест</button>
+                <button class="nav-btn active" onclick="showSection('kpi')">KPI калькулятор</button>
+                <button class="nav-btn" onclick="showSection('stats')">Статистика</button>
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- Статистика -->
+            <div id="stats" class="section">
+                <h2>Статистика обучения</h2>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-number" id="testsCompleted">0</div>
+                        <div class="stat-label">Тестов пройдено</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="avgScore">0%</div>
+                        <div class="stat-label">Средний результат</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="totalQuestions">0</div>
+                        <div class="stat-label">Всего вопросов отвечено</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number" id="bestScore">0%</div>
+                        <div class="stat-label">Лучший результат</div>
+                    </div>
+                </div>
+                <div style="text-align: center; margin-top: 24px;">
+                    <button class="btn btn-secondary" onclick="resetStats()">Сбросить статистику</button>
+                </div>
+            </div>
+
+            <!-- KPI Калькулятор -->
+            <div id="kpi" class="section active">
+                <h2>Калькулятор KPI</h2>
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <h3>Средний чек</h3>
+                        <div class="input-group">
+                            <input type="number" id="revenue" placeholder="Оборот" value="780000">
+                            <span>₽ ÷</span>
+                            <input type="number" id="checks" placeholder="Число чеков" value="120">
+                        </div>
+                        <div class="result" id="avgCheck">= 6 500 ₽</div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <h3>UPT (Единиц товара / количество чеков)</h3>
+                        <div class="input-group">
+                            <input type="number" id="items" placeholder="Единиц товара" value="124">
+                            <span>÷</span>
+                            <input type="number" id="checksUPT" placeholder="Количество чеков" value="80">
+                        </div>
+                        <div class="result" id="upt">= 1.55</div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <h3>Конверсия</h3>
+                        <div class="input-group">
+                            <input type="number" id="purchases" placeholder="Покупки" value="45">
+                            <span>÷</span>
+                            <input type="number" id="visitors" placeholder="Посетители" value="150">
+                        </div>
+                        <div class="result" id="conversion">= 30%</div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <h3>Оборот</h3>
+                        <div class="input-group">
+                            <input type="number" id="avgCheckCalc" placeholder="Средний чек" value="6200">
+                            <span>×</span>
+                            <input type="number" id="checksCount" placeholder="Количество чеков" value="40">
+                        </div>
+                        <div class="result" id="turnover">= 248 000 ₽</div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <h3>Средняя цена товара</h3>
+                        <div class="input-group">
+                            <input type="number" id="totalRevenue" placeholder="Оборот" value="500000">
+                            <span>÷</span>
+                            <input type="number" id="totalItems" placeholder="Единиц продано" value="95">
+                        </div>
+                        <div class="result" id="avgItemPrice">= 5 263 ₽</div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <h3>Прибыль (при наценке 40%)</h3>
+                        <div class="input-group">
+                            <input type="number" id="revenueForProfit" placeholder="Оборот" value="500000">
+                            <span>× 40%</span>
+                        </div>
+                        <div class="result" id="profit">= 200 000 ₽</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Тесты -->
+            <div id="test" class="section">
+                <div class="test-header">
+                    <h2>Тест знаний</h2>
+                    <div class="test-controls">
+                        <select id="questionCount" onchange="generateTest()">
+                            <option value="5">5 случайных</option>
+                            <option value="8" selected>8 случайных</option>
+                            <option value="10">10 случайных</option>
+                            <option value="15">15 случайных</option>
+                            <option value="all">Все вопросы</option>
+                        </select>
+                        <button class="btn btn-secondary" onclick="shuffleTest()">Перемешать</button>
+                        <button class="btn" onclick="checkAnswers()">Проверить</button>
+                    </div>
+                </div>
+
+                <div id="testQuestions"></div>
+                
+                <div class="test-bottom-controls" id="testBottomControls" style="display: none;">
+                    <button class="btn" onclick="checkAnswers()">Проверить результат</button>
+                </div>
+                
+                <div id="testResult" style="display: none;"></div>
+            </div>
+
+            <!-- Шпаргалки -->
+            <div id="cheat" class="section">
+                <div class="cheat-header">
+                    <h2>Шпаргалка</h2>
+                    <div class="cheat-controls">
+                        <input type="text" class="search-input" id="searchInput" placeholder="Поиск по материалам и технологиям..." onkeyup="filterCheatSheet()">
+                        <div class="layout-controls">
+                            <button class="layout-btn active" onclick="setLayout('grid')" title="Сетка">⊞</button>
+                            <button class="layout-btn" onclick="setLayout('list')" title="Список">☰</button>
+                        </div>
+                        <button class="btn btn-secondary" onclick="toggleAnswers()">Скрыть ответы</button>
+                        <button class="btn btn-secondary" onclick="startQuiz()">Режим викторины</button>
+                    </div>
+                </div>
+
+                <div id="cheatContent">
+                    <div class="category">
+                        <h3>Материалы верха — натуральные</h3>
+                        <div class="info-grid">
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Гладкая кожа (КРС, шевро)</strong> — прочная, держит форму, подходит для повседневной носки, дышит
+                                </div>
+                                <div class="quiz-question">Гладкая кожа КРС — это натуральный материал?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Нубук</strong> — кожа с бархатистой поверхностью, воздухопроницаемая, требует защиты от влаги
+                                </div>
+                                <div class="quiz-question">Нубук требует защиты от влаги?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Замша</strong> — мягкая, бархатистая, требует специального ухода, боится влаги
+                                </div>
+                                <div class="quiz-question">Замша боится влаги?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag wrong">неверно</span>
+                                <div class="card-content">
+                                    <strong>Натуральная кожа не требует ухода</strong> — НЕПРАВДА! Натуральная кожа требует регулярного ухода, увлажнения и защиты
+                                </div>
+                                <div class="quiz-question">Натуральная кожа не требует никакого ухода?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag wrong">неверно</span>
+                                <div class="card-content">
+                                    <strong>Искусственная кожа лучше натуральной</strong> — НЕПРАВДА! У каждого материала свои плюсы: искусственная дешевле, натуральная долговечнее и дышит
+                                </div>
+                                <div class="quiz-question">Искусственная кожа во всём лучше натуральной?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Спилок</strong> — слой натуральной кожи, менее прочный чем лицевая кожа, но натуральный
+                                </div>
+                                <div class="quiz-question">Спилок — это натуральный материал?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="category">
+                        <h3>Материалы верха — искусственные</h3>
+                        <div class="info-grid">
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Искусственная кожа (PU, PVC)</strong> — легче, дешевле, не дышит как натуральная кожа, но практичнее в уходе
+                                </div>
+                                <div class="quiz-question">PU и PVC — это искусственные материалы?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Текстиль</strong> — дышащий, лёгкий, подходит для спортивной обуви, требует защиты от грязи
+                                </div>
+                                <div class="quiz-question">Текстиль хорошо дышит?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Искусственный нубук</strong> — имитация нубука, практичнее в уходе, но менее престижен
+                                </div>
+                                <div class="quiz-question">Искусственный нубук легче в уходе чем натуральный?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag wrong">неверно</span>
+                                <div class="card-content">
+                                    <strong>PVC лучше PU</strong> — НЕПРАВДА! PU мягче и комфортнее, PVC жёстче и дешевле
+                                </div>
+                                <div class="quiz-question">PVC лучше чем PU по всем параметрам?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Нет</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="category">
+                        <h3>Подошвы и технологии</h3>
+                        <div class="info-grid">
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>ТЭП подошва</strong> — тёплая, амортизирующая, лёгкая как EVA, морозостойкая
+                                </div>
+                                <div class="quiz-question">ТЭП подошва такая же лёгкая как EVA?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>EVA подошва</strong> — самая лёгкая, отличная амортизация, гибкая, износ средний
+                                </div>
+                                <div class="quiz-question">EVA подошва является самой лёгкой?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Резиновая подошва</strong> — прочная, нескользящая, тяжелее EVA, износостойкая
+                                </div>
+                                <div class="quiz-question">Резиновая подошва более износостойкая чем EVA?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Полиуретан (PU)</strong> — прочная, лёгкая, хорошая амортизация, дороже резины
+                                </div>
+                                <div class="quiz-question">PU подошва легче резиновой?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag wrong">неверно</span>
+                                <div class="card-content">
+                                    <strong>Резиновая подошва легче EVA</strong> — НЕПРАВДА! Резина тяжелее EVA, но зато прочнее и менее скользкая
+                                </div>
+                                <div class="quiz-question">Резиновая подошва легче чем EVA?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag wrong">неверно</span>
+                                <div class="card-content">
+                                    <strong>Все подошвы одинаково скользкие</strong> — НЕПРАВДА! Резина меньше скользит, EVA больше скользит на мокром
+                                </div>
+                                <div class="quiz-question">Все подошвы одинаково скользят?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Нет</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="category">
+                        <h3>Размеры и посадка</h3>
+                        <div class="info-grid">
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Российская сетка</strong> — 36, 37, 38... (длина стопы в см × 1.5)
+                                </div>
+                                <div class="quiz-question">Российская размерная сетка рассчитывается как длина стопы × 1.5?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Полнота обуви</strong> — женская стандарт 5-6, мужская 6-7, узкая 2-4, широкая 8-12
+                                </div>
+                                <div class="quiz-question">Стандартная полнота для женской обуви 5-6?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Подъём стопы</strong> — высокий требует больше места, низкий может создать избыток
+                                </div>
+                                <div class="quiz-question">Высокий подъём стопы требует больше места в обуви?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag wrong">неверно</span>
+                                <div class="card-content">
+                                    <strong>Размер обуви = длина стопы в см</strong> — НЕПРАВДА! Российский размер = длина стопы × 1.5 (например, 25 см = 37.5 размер)
+                                </div>
+                                <div class="quiz-question">Размер обуви равен длине стопы в сантиметрах?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Нет</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="category">
+                        <h3>Уход за обувью</h3>
+                        <div class="info-grid">
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Натуральная кожа</strong> — крем, воск, периодическое увлажнение, хранение с колодками
+                                </div>
+                                <div class="quiz-question">Натуральную кожу нужно периодически увлажнять?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Замша и нубук</strong> — специальные щётки, пропитки от влаги, никакого крема
+                                </div>
+                                <div class="quiz-question">Замшу нельзя обрабатывать обычным кремом?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag">верно</span>
+                                <div class="card-content">
+                                    <strong>Искусственные материалы</strong> — влажная салфетка, мыльный раствор, никаких кремов
+                                </div>
+                                <div class="quiz-question">Искусственную кожу можно чистить влажной салфеткой?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag wrong">неверно</span>
+                                <div class="card-content">
+                                    <strong>Обувь можно сушить на батарее</strong> — НЕПРАВДА! Высокая температура деформирует материалы, сушить при комнатной температуре
+                                </div>
+                                <div class="quiz-question">Мокрую обувь можно сушить на батарее?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Нет</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="category">
+                        <h3>Распространённые заблуждения</h3>
+                        <div class="info-grid">
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag wrong">неверно</span>
+                                <div class="card-content">
+                                    <strong>Дорогая обувь всегда качественная</strong> — НЕПРАВДА! Цена зависит от бренда, дизайна и маркетинга, а не только от качества материалов
+                                </div>
+                                <div class="quiz-question">Высокая цена всегда гарантирует качество обуви?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag wrong">неверно</span>
+                                <div class="card-content">
+                                    <strong>Новую обувь нужно разнашивать</strong> — НЕПРАВДА! Качественная обувь должна быть комфортной сразу, "разнашивание" часто признак неправильного размера
+                                </div>
+                                <div class="quiz-question">Хорошую обувь обязательно нужно разнашивать?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag wrong">неверно</span>
+                                <div class="card-content">
+                                    <strong>Узкая обувь растянется</strong> — НЕПРАВДА! Натуральная кожа может немного растянуться, но искусственная — нет. Лучше брать правильный размер
+                                </div>
+                                <div class="quiz-question">Узкая обувь из искусственной кожи хорошо растягивается?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Нет</button>
+                                </div>
+                            </div>
+                            <div class="info-card" onclick="toggleQuizCard(this)">
+                                <span class="tag wrong">неверно</span>
+                                <div class="card-content">
+                                    <strong>Тяжёлая обувь значит качественная</strong> — НЕПРАВДА! Современные материалы позволяют делать лёгкую и качественную обувь
+                                </div>
+                                <div class="quiz-question">Тяжёлая обувь всегда качественнее лёгкой?</div>
+                                <div class="quiz-buttons">
+                                    <button class="quiz-btn" onclick="answerQuiz(this, false, event)">Да</button>
+                                    <button class="quiz-btn" onclick="answerQuiz(this, true, event)">Нет</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            © Учебный тренажёр для продавцов обуви. Нужны ещё вопросы — пришли фото/пункты, добавлю.
+        </div>
+
+        <!-- Свайп индикаторы -->
+        <div class="swipe-indicator left" id="swipeLeft">←</div>
+        <div class="swipe-indicator right" id="swipeRight">→</div>
+
+        <!-- Модальное окно с инструкциями -->
+        <div class="modal" id="instructionsModal" onclick="closeModal(event)">
+            <div class="modal-content" onclick="event.stopPropagation()">
+                <div class="modal-header">
+                    <h2>Как пользоваться тренажёром</h2>
+                    <button class="modal-close" onclick="closeInstructions()">×</button>
+                </div>
+
+                <div class="instruction-section" onclick="toggleInstruction(this)">
+                    <div class="instruction-header">
+                        <h3>🧮 KPI калькулятор</h3>
+                        <span class="instruction-toggle">▼</span>
+                    </div>
+                    <div class="instruction-content">
+                        <p>Быстрый расчёт основных показателей продаж:</p>
+                        <ul class="instruction-list">
+                            <li>Вводи данные в поля и получай автоматический расчёт</li>
+                            <li>Средний чек = Оборот ÷ Количество чеков</li>
+                            <li>UPT = Единиц товара ÷ Количество чеков</li>
+                            <li>Конверсия = Покупки ÷ Посетители × 100%</li>
+                            <li>Оборот = Средний чек × Количество чеков</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="instruction-section" onclick="toggleInstruction(this)">
+                    <div class="instruction-header">
+                        <h3>📝 Тесты</h3>
+                        <span class="instruction-toggle">▼</span>
+                    </div>
+                    <div class="instruction-content">
+                        <p>Проверь свои знания по материалам обуви:</p>
+                        <ul class="instruction-list">
+                            <li>Выбери количество вопросов (5, 8, 10, 15 или все)</li>
+                            <li>Отвечай на вопросы, кликая по вариантам</li>
+                            <li>Жми "Проверить результат" для проверки</li>
+                            <li>Зелёные галочки = правильные ответы</li>
+                            <li>Красные крестики = твои неправильные ответы</li>
+                            <li>Результаты сохраняются в статистике</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="instruction-section" onclick="toggleInstruction(this)">
+                    <div class="instruction-header">
+                        <h3>📚 Шпаргалка</h3>
+                        <span class="instruction-toggle">▼</span>
+                    </div>
+                    <div class="instruction-content">
+                        <p>Справочник по материалам и технологиям:</p>
+                        <ul class="instruction-list">
+                            <li>⊞ Сетка - компактные карточки в колонках</li>
+                            <li>☰ Список - карточки в строчку, удобнее читать</li>
+                            <li>Зелёные теги = правильные утверждения</li>
+                            <li>Красные теги = неправильные утверждения</li>
+                            <li>Поиск для фильтрации карточек</li>
+                            <li>"Режим викторины" для интерактивного обучения</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="instruction-section" onclick="toggleInstruction(this)">
+                    <div class="instruction-header">
+                        <h3>🎯 Режим викторины</h3>
+                        <span class="instruction-toggle">▼</span>
+                    </div>
+                    <div class="instruction-content">
+                        <ul class="instruction-list">
+                            <li>Жми "Режим викторины" в шпаргалке</li>
+                            <li>Кликай по карточкам чтобы увидеть вопрос</li>
+                            <li>Отвечай "Да" или "Нет"</li>
+                            <li>Зелёная/красная кнопка покажет правильность ответа</li>
+                            <li>Через 1.5 сек откроется полная информация</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="instruction-section" onclick="toggleInstruction(this)">
+                    <div class="instruction-header">
+                        <h3>📊 Статистика</h3>
+                        <span class="instruction-toggle">▼</span>
+                    </div>
+                    <div class="instruction-content">
+                        <ul class="instruction-list">
+                            <li>Отслеживай прогресс обучения</li>
+                            <li>Количество пройденных тестов</li>
+                            <li>Средний и лучший результаты</li>
+                            <li>Общее количество отвеченных вопросов</li>
+                            <li>Возможность сброса статистики</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="instruction-section" onclick="toggleInstruction(this)">
+                    <div class="instruction-header">
+                        <h3>📱 Мобильные функции</h3>
+                        <span class="instruction-toggle">▼</span>
+                    </div>
+                    <div class="instruction-content">
+                        <ul class="instruction-list">
+                            <li>Свайп влево/вправо для переключения разделов</li>
+                            <li>Кнопка "Полный экран" для лучшего обзора</li>
+                            <li>Тактильная обратная связь (вибрация) при ответах</li>
+                            <li>Стрелки ←/→ на клавиатуре для навигации</li>
+                            <li>Escape для выхода из полного экрана</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Расширенная база вопросов
+        const questions = [
+            {
+                id: 1,
+                text: "Что верно про ТЭП подошву?",
+                type: "single",
+                options: [
+                    { text: "Тёплая, амортизирующая, лёгкая как EVA", correct: true },
+                    { text: "Гибкая, нескользящая, износостойкая", correct: false },
+                    { text: "Очень жёсткая как тунит", correct: false }
+                ]
+            },
+            {
+                id: 2,
+                text: "Выберите искусственные материалы верха:",
+                type: "multiple",
+                options: [
+                    { text: "PU (искусственная кожа)", correct: true },
+                    { text: "PVC (пластикат)", correct: true },
+                    { text: "Искусственный нубук", correct: true },
+                    { text: "Текстиль", correct: true },
+                    { text: "КРС (крупный рогатый скот)", correct: false }
+                ]
+            },
+            {
+                id: 3,
+                text: "Какая подошва самая лёгкая?",
+                type: "single",
+                options: [
+                    { text: "Резиновая", correct: false },
+                    { text: "EVA", correct: true },
+                    { text: "Кожаная", correct: false },
+                    { text: "Полиуретановая", correct: false }
+                ]
+            },
+            {
+                id: 4,
+                text: "Что характерно для нубука?",
+                type: "single",
+                options: [
+                    { text: "Гладкая поверхность", correct: false },
+                    { text: "Бархатистая поверхность, требует защиты от влаги", correct: true },
+                    { text: "Лаковое покрытие", correct: false }
+                ]
+            },
+            {
+                id: 5,
+                text: "Стандартная полнота для женской обуви:",
+                type: "single",
+                options: [
+                    { text: "2-3", correct: false },
+                    { text: "5-6", correct: true },
+                    { text: "7-8", correct: false }
+                ]
+            },
+            {
+                id: 6,
+                text: "Спилок — это:",
+                type: "single",
+                options: [
+                    { text: "Искусственный материал", correct: false },
+                    { text: "Слой натуральной кожи", correct: true },
+                    { text: "Вид текстиля", correct: false }
+                ]
+            },
+            {
+                id: 7,
+                text: "Как рассчитывается российский размер обуви?",
+                type: "single",
+                options: [
+                    { text: "Длина стопы в см", correct: false },
+                    { text: "Длина стопы × 1.5", correct: true },
+                    { text: "Длина стопы × 2", correct: false }
+                ]
+            },
+            {
+                id: 8,
+                text: "Что нужно для расчета среднего чека?",
+                type: "single",
+                options: [
+                    { text: "Оборот ÷ Количество чеков", correct: true },
+                    { text: "Количество товара ÷ Количество чеков", correct: false },
+                    { text: "Прибыль ÷ Количество покупателей", correct: false }
+                ]
+            },
+            {
+                id: 9,
+                text: "Какие материалы требуют специального ухода?",
+                type: "multiple",
+                options: [
+                    { text: "Замша", correct: true },
+                    { text: "Нубук", correct: true },
+                    { text: "Гладкая кожа", correct: false },
+                    { text: "Искусственная кожа", correct: false }
+                ]
+            },
+            {
+                id: 10,
+                text: "Что верно про резиновую подошву?",
+                type: "single",
+                options: [
+                    { text: "Самая лёгкая", correct: false },
+                    { text: "Износостойкая и нескользящая", correct: true },
+                    { text: "Плохо амортизирует", correct: false }
+                ]
+            },
+            {
+                id: 11,
+                text: "UPT — это:",
+                type: "single",
+                options: [
+                    { text: "Единиц товара ÷ Количество чеков", correct: true },
+                    { text: "Оборот ÷ Количество посетителей", correct: false },
+                    { text: "Прибыль ÷ Затраты", correct: false }
+                ]
+            },
+            {
+                id: 12,
+                text: "Можно ли сушить обувь на батарее?",
+                type: "single",
+                options: [
+                    { text: "Да, это ускоряет процесс", correct: false },
+                    { text: "Нет, высокая температура деформирует материалы", correct: true },
+                    { text: "Только искусственную", correct: false }
+                ]
+            },
+            {
+                id: 13,
+                text: "Что означает конверсия в продажах?",
+                type: "single",
+                options: [
+                    { text: "Количество покупок ÷ Количество посетителей", correct: true },
+                    { text: "Оборот ÷ Средний чек", correct: false },
+                    { text: "Прибыль ÷ Затраты", correct: false }
+                ]
+            },
+            {
+                id: 14,
+                text: "Какие материалы лучше дышат?",
+                type: "multiple",
+                options: [
+                    { text: "Натуральная кожа", correct: true },
+                    { text: "Текстиль", correct: true },
+                    { text: "Искусственная кожа", correct: false },
+                    { text: "PVC", correct: false }
+                ]
+            },
+            {
+                id: 15,
+                text: "Что правда про качественную обувь?",
+                type: "single",
+                options: [
+                    { text: "Должна быть тяжёлой", correct: false },
+                    { text: "Должна быть комфортной сразу", correct: true },
+                    { text: "Обязательно дорогой", correct: false }
+                ]
+            },
+            {
+                id: 16,
+                text: "Чем отличается PU от PVC?",
+                type: "single",
+                options: [
+                    { text: "PU мягче и комфортнее", correct: true },
+                    { text: "PVC мягче и комфортнее", correct: false },
+                    { text: "Нет разницы", correct: false }
+                ]
+            },
+            {
+                id: 17,
+                text: "Как правильно ухаживать за замшей?",
+                type: "single",
+                options: [
+                    { text: "Крем для кожи", correct: false },
+                    { text: "Специальные щётки и пропитки", correct: true },
+                    { text: "Влажная салфетка", correct: false }
+                ]
+            },
+            {
+                id: 18,
+                text: "Что влияет на цену обуви?",
+                type: "multiple",
+                options: [
+                    { text: "Качество материалов", correct: true },
+                    { text: "Бренд", correct: true },
+                    { text: "Дизайн", correct: true },
+                    { text: "Маркетинг", correct: true }
+                ]
+            }
+        ];
+
+        let currentTest = [];
+        let quizMode = false;
+        let layoutMode = 'grid';
+        let stats = JSON.parse(localStorage.getItem('trainerStats')) || {
+            testsCompleted: 0,
+            totalQuestions: 0,
+            totalCorrect: 0,
+            bestScore: 0,
+            scores: []
+        };
+        let currentSectionIndex = 0;
+        const sections = ['cheat', 'test', 'kpi', 'stats'];
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let isFullscreen = false;
+
+        // Навигация
+        function showSection(sectionId) {
+            document.querySelectorAll('.section').forEach(section => {
+                section.classList.remove('active');
+            });
+            document.getElementById(sectionId).classList.add('active');
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Находим и активируем правильную кнопку
+            const targetBtn = Array.from(document.querySelectorAll('.nav-btn')).find(btn => 
+                btn.getAttribute('onclick').includes(sectionId)
+            );
+            if (targetBtn) {
+                targetBtn.classList.add('active');
+            }
+
+            // Обновляем текущий индекс секции
+            currentSectionIndex = sections.indexOf(sectionId);
+
+            // Показываем кнопку полноэкранного режима для всех разделов
+            const fullscreenBtn = document.getElementById('fullscreenToggle');
+            fullscreenBtn.classList.add('visible');
+
+            if (sectionId === 'stats') {
+                updateStatsDisplay();
+            }
+        }
+
+        // Полноэкранный режим
+        function toggleFullscreen() {
+            const container = document.querySelector('.container');
+            const body = document.body;
+            const btn = document.getElementById('fullscreenToggle');
+            
+            if (!isFullscreen) {
+                container.classList.add('fullscreen-mode');
+                body.classList.add('fullscreen-mode');
+                btn.innerHTML = '<span>⊟</span> Выйти';
+                isFullscreen = true;
+                
+                // Вибрация при входе в полноэкранный режим
+                triggerVibration([50, 30, 50]);
+            } else {
+                container.classList.remove('fullscreen-mode');
+                body.classList.remove('fullscreen-mode');
+                btn.innerHTML = '<span>⛶</span> Полный экран';
+                isFullscreen = false;
+            }
+        }
+
+        // Свайп навигация
+        function initSwipeNavigation() {
+            const container = document.querySelector('.container');
+            
+            container.addEventListener('touchstart', (e) => {
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+            }, { passive: true });
+
+            container.addEventListener('touchmove', (e) => {
+                if (!touchStartX || !touchStartY) return;
+                
+                const touchCurrentX = e.touches[0].clientX;
+                const touchCurrentY = e.touches[0].clientY;
+                
+                const diffX = touchStartX - touchCurrentX;
+                const diffY = touchStartY - touchCurrentY;
+                
+                // Проверяем что это горизонтальный свайп
+                if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 50) {
+                    const swipeLeft = document.getElementById('swipeLeft');
+                    const swipeRight = document.getElementById('swipeRight');
+                    
+                    if (diffX > 0 && currentSectionIndex < sections.length - 1) {
+                        // Свайп влево - следующая секция
+                        swipeRight.classList.add('active');
+                    } else if (diffX < 0 && currentSectionIndex > 0) {
+                        // Свайп вправо - предыдущая секция
+                        swipeLeft.classList.add('active');
+                    }
+                }
+            }, { passive: true });
+
+            container.addEventListener('touchend', (e) => {
+                if (!touchStartX || !touchStartY) return;
+                
+                const touchEndX = e.changedTouches[0].clientX;
+                const touchEndY = e.changedTouches[0].clientY;
+                
+                const diffX = touchStartX - touchEndX;
+                const diffY = touchStartY - touchEndY;
+                
+                // Скрываем индикаторы
+                document.getElementById('swipeLeft').classList.remove('active');
+                document.getElementById('swipeRight').classList.remove('active');
+                
+                // Проверяем что это горизонтальный свайп (больше 100px)
+                if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 100) {
+                    if (diffX > 0 && currentSectionIndex < sections.length - 1) {
+                        // Свайп влево - следующая секция
+                        currentSectionIndex++;
+                        showSection(sections[currentSectionIndex]);
+                        triggerVibration([30]);
+                    } else if (diffX < 0 && currentSectionIndex > 0) {
+                        // Свайп вправо - предыдущая секция
+                        currentSectionIndex--;
+                        showSection(sections[currentSectionIndex]);
+                        triggerVibration([30]);
+                    }
+                }
+                
+                touchStartX = 0;
+                touchStartY = 0;
+            }, { passive: true });
+        }
+
+        // Вибрация
+        function triggerVibration(pattern = [100]) {
+            if ('vibrate' in navigator) {
+                navigator.vibrate(pattern);
+            }
+        }
+
+        // Статистика
+        function updateStatsDisplay() {
+            document.getElementById('testsCompleted').textContent = stats.testsCompleted;
+            document.getElementById('totalQuestions').textContent = stats.totalQuestions;
+            document.getElementById('bestScore').textContent = stats.bestScore + '%';
+            
+            const avgScore = stats.scores.length > 0 ? 
+                Math.round(stats.scores.reduce((a, b) => a + b, 0) / stats.scores.length) : 0;
+            document.getElementById('avgScore').textContent = avgScore + '%';
+        }
+
+        function saveStats() {
+            localStorage.setItem('trainerStats', JSON.stringify(stats));
+        }
+
+        function resetStats() {
+            if (confirm('Сбросить всю статистику?')) {
+                stats = {
+                    testsCompleted: 0,
+                    totalQuestions: 0,
+                    totalCorrect: 0,
+                    bestScore: 0,
+                    scores: []
+                };
+                saveStats();
+                updateStatsDisplay();
+            }
+        }
+
+        // KPI Калькулятор
+        function calculateKPI() {
+            // Средний чек
+            const revenue = parseFloat(document.getElementById('revenue').value) || 0;
+            const checks = parseFloat(document.getElementById('checks').value) || 1;
+            const avgCheck = Math.round(revenue / checks);
+            document.getElementById('avgCheck').textContent = `= ${avgCheck.toLocaleString('ru-RU')} ₽`;
+
+            // UPT
+            const items = parseFloat(document.getElementById('items').value) || 0;
+            const checksUPT = parseFloat(document.getElementById('checksUPT').value) || 1;
+            const upt = (items / checksUPT).toFixed(2);
+            document.getElementById('upt').textContent = `= ${upt}`;
+
+            // Конверсия
+            const purchases = parseFloat(document.getElementById('purchases').value) || 0;
+            const visitors = parseFloat(document.getElementById('visitors').value) || 1;
+            const conversion = Math.round((purchases / visitors) * 100);
+            document.getElementById('conversion').textContent = `= ${conversion}%`;
+
+            // Оборот
+            const avgCheckCalc = parseFloat(document.getElementById('avgCheckCalc').value) || 0;
+            const checksCount = parseFloat(document.getElementById('checksCount').value) || 0;
+            const turnover = avgCheckCalc * checksCount;
+            document.getElementById('turnover').textContent = `= ${turnover.toLocaleString('ru-RU')} ₽`;
+
+            // Средняя цена товара
+            const totalRevenue = parseFloat(document.getElementById('totalRevenue').value) || 0;
+            const totalItems = parseFloat(document.getElementById('totalItems').value) || 1;
+            const avgItemPrice = Math.round(totalRevenue / totalItems);
+            document.getElementById('avgItemPrice').textContent = `= ${avgItemPrice.toLocaleString('ru-RU')} ₽`;
+
+            // Прибыль
+            const revenueForProfit = parseFloat(document.getElementById('revenueForProfit').value) || 0;
+            const profit = Math.round(revenueForProfit * 0.4);
+            document.getElementById('profit').textContent = `= ${profit.toLocaleString('ru-RU')} ₽`;
+        }
+
+        // Переключатель расположения
+        function setLayout(layout) {
+            layoutMode = layout;
+            const grids = document.querySelectorAll('.info-grid');
+            const buttons = document.querySelectorAll('.layout-btn');
+            
+            buttons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            grids.forEach(grid => {
+                if (layout === 'list') {
+                    grid.classList.add('list-view');
+                } else {
+                    grid.classList.remove('list-view');
+                }
+            });
+        }
+
+        // Тестирование
+        function generateTest() {
+            const questionCount = document.getElementById('questionCount').value;
+            
+            // Сбрасываем состояние теста
+            document.getElementById('testResult').style.display = 'none';
+            document.getElementById('testBottomControls').style.display = 'block';
+            
+            if (questionCount === 'all') {
+                currentTest = [...questions];
+            } else {
+                const count = parseInt(questionCount);
+                currentTest = [...questions].sort(() => 0.5 - Math.random()).slice(0, count);
+            }
+            
+            const container = document.getElementById('testQuestions');
+            container.innerHTML = '';
+            
+            currentTest.forEach((question, index) => {
+                const questionDiv = document.createElement('div');
+                questionDiv.className = 'question';
+                
+                let optionsHTML = '';
+                question.options.forEach((option, optIndex) => {
+                    const inputType = question.type === 'single' ? 'radio' : 'checkbox';
+                    const name = question.type === 'single' ? `q${question.id}` : `q${question.id}_${optIndex}`;
+                    
+                    optionsHTML += `
+                        <div class="option" onclick="selectOption(this)">
+                            <input type="${inputType}" name="${name}" value="${optIndex}" id="q${question.id}_${optIndex}">
+                            <label for="q${question.id}_${optIndex}">${option.text}</label>
+                        </div>
+                    `;
+                });
+                
+                const typeText = question.type === 'single' ? 'один вариант' : 'несколько вариантов';
+                
+                questionDiv.innerHTML = `
+                    <h3>
+                        <span class="question-number">${index + 1}</span>
+                        <span>${question.text}</span>
+                        <span class="question-type">${typeText}</span>
+                    </h3>
+                    <div class="options">${optionsHTML}</div>
+                `;
+                
+                container.appendChild(questionDiv);
+            });
+            
+            console.log(`Тест сгенерирован: ${currentTest.length} вопросов`);
+        }
+
+        function shuffleTest() {
+            generateTest();
+        }
+
+        function selectOption(element) {
+            const input = element.querySelector('input');
+            
+            if (input.type === 'radio') {
+                const groupName = input.name;
+                document.querySelectorAll(`input[name="${groupName}"]`).forEach(radio => {
+                    radio.closest('.option').classList.remove('selected');
+                });
+                element.classList.add('selected');
+                input.checked = true;
+                
+                // Вибрация при выборе ответа
+                triggerVibration([20]);
+            } else {
+                input.checked = !input.checked;
+                element.classList.toggle('selected', input.checked);
+                
+                // Вибрация при выборе ответа
+                triggerVibration([20]);
+            }
+        }
+
+        function checkAnswers() {
+            let correct = 0;
+            let total = currentTest.length;
+            
+            currentTest.forEach(question => {
+                question.options.forEach((option, optIndex) => {
+                    const optionElement = document.getElementById(`q${question.id}_${optIndex}`).closest('.option');
+                    
+                    if (option.correct) {
+                        optionElement.classList.add('correct-answer');
+                    }
+                    
+                    const isSelected = document.getElementById(`q${question.id}_${optIndex}`).checked;
+                    if (isSelected && !option.correct) {
+                        optionElement.classList.add('wrong-answer');
+                        // Добавляем анимацию вибрации для неправильных ответов
+                        optionElement.classList.add('vibrate');
+                    }
+                });
+                
+                if (question.type === 'single') {
+                    const selected = document.querySelector(`input[name="q${question.id}"]:checked`);
+                    if (selected && question.options[selected.value].correct) {
+                        correct++;
+                    }
+                } else {
+                    const correctOptions = question.options.filter(opt => opt.correct);
+                    const selectedOptions = [];
+                    
+                    question.options.forEach((option, index) => {
+                        const checkbox = document.getElementById(`q${question.id}_${index}`);
+                        if (checkbox && checkbox.checked) {
+                            selectedOptions.push(index);
+                        }
+                    });
+                    
+                    if (selectedOptions.length === correctOptions.length && 
+                        selectedOptions.every(index => question.options[index].correct)) {
+                        correct++;
+                    }
+                }
+            });
+            
+            const percentage = Math.round((correct / total) * 100);
+            
+            // Вибрация в зависимости от результата
+            if (percentage >= 80) {
+                triggerVibration([100, 50, 100, 50, 100]); // Успех
+            } else if (percentage >= 60) {
+                triggerVibration([100, 100, 100]); // Средний результат
+            } else {
+                triggerVibration([200, 100, 200]); // Плохой результат
+            }
+            
+            // Обновляем статистику
+            stats.testsCompleted++;
+            stats.totalQuestions += total;
+            stats.totalCorrect += correct;
+            stats.scores.push(percentage);
+            if (percentage > stats.bestScore) {
+                stats.bestScore = percentage;
+            }
+            saveStats();
+            
+            const resultDiv = document.getElementById('testResult');
+            
+            let resultClass = 'test-result';
+            let resultText = `Результат: ${correct} из ${total} (${percentage}%)`;
+            
+            if (percentage >= 80) {
+                resultText += ' — Отлично! 🎉';
+            } else if (percentage >= 60) {
+                resultText += ' — Хорошо, но можно лучше 📚';
+                resultClass += ' average';
+            } else {
+                resultText += ' — Нужно подучить материал 📖';
+                resultClass += ' poor';
+            }
+            
+            resultDiv.innerHTML = `<div class="${resultClass}">${resultText}</div>`;
+            resultDiv.style.display = 'block';
+            document.getElementById('testBottomControls').style.display = 'none';
+            
+            document.querySelectorAll('#testQuestions .option').forEach(option => {
+                option.onclick = null;
+                option.style.cursor = 'default';
+            });
+        }
+
+        // Шпаргалка
+        function filterCheatSheet() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const cards = document.querySelectorAll('#cheatContent .info-card');
+            
+            cards.forEach(card => {
+                const text = card.textContent.toLowerCase();
+                card.style.display = text.includes(query) ? 'block' : 'none';
+            });
+        }
+
+        function toggleAnswers() {
+            const cards = document.querySelectorAll('#cheatContent .info-card');
+            const button = event.target;
+            
+            if (button.textContent === 'Скрыть ответы') {
+                cards.forEach(card => card.style.display = 'none');
+                button.textContent = 'Показать ответы';
+            } else {
+                cards.forEach(card => card.style.display = 'block');
+                button.textContent = 'Скрыть ответы';
+                document.getElementById('searchInput').value = '';
+            }
+        }
+
+        function startQuiz() {
+            quizMode = !quizMode;
+            const button = event.target;
+            
+            if (quizMode) {
+                button.textContent = 'Обычный режим';
+                button.classList.remove('btn-secondary');
+                button.classList.add('btn');
+                
+                // Перемешиваем карточки при включении режима викторины
+                shuffleCards();
+                
+                // Применяем quiz-mode после перемешивания
+                setTimeout(() => {
+                    const cards = document.querySelectorAll('#cheatContent .info-card');
+                    cards.forEach(card => {
+                        card.classList.add('quiz-mode');
+                        card.classList.remove('revealed', 'correct', 'incorrect');
+                    });
+                }, 50);
+                
+            } else {
+                button.textContent = 'Режим викторины';
+                button.classList.add('btn-secondary');
+                button.classList.remove('btn');
+                
+                // Убираем quiz-mode сначала
+                const cards = document.querySelectorAll('#cheatContent .info-card');
+                cards.forEach(card => {
+                    card.classList.remove('quiz-mode', 'revealed', 'correct', 'incorrect');
+                    const buttons = card.querySelectorAll('.quiz-btn');
+                    buttons.forEach(btn => {
+                        btn.classList.remove('correct', 'incorrect');
+                        btn.disabled = false;
+                        btn.style.cursor = 'pointer';
+                    });
+                });
+                
+                // Возвращаем исходный порядок карточек
+                setTimeout(() => {
+                    restoreOriginalOrder();
+                }, 50);
+            }
+        }
+
+        function shuffleCards() {
+            const categories = document.querySelectorAll('#cheatContent .category');
+            
+            categories.forEach(category => {
+                const grid = category.querySelector('.info-grid');
+                const cards = Array.from(grid.children);
+                
+                // Сохраняем исходный порядок только один раз
+                if (!cards[0]?.hasAttribute('data-original-order')) {
+                    cards.forEach((card, index) => {
+                        card.setAttribute('data-original-order', index.toString());
+                    });
+                }
+                
+                // Перемешиваем массив карточек
+                for (let i = cards.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [cards[i], cards[j]] = [cards[j], cards[i]];
+                }
+                
+                // Перестраиваем DOM
+                cards.forEach(card => {
+                    grid.appendChild(card);
+                });
+            });
+            
+            console.log('Карточки перемешаны!');
+        }
+
+        function restoreOriginalOrder() {
+            const categories = document.querySelectorAll('#cheatContent .category');
+            
+            categories.forEach(category => {
+                const grid = category.querySelector('.info-grid');
+                const cards = Array.from(grid.children);
+                
+                // Сортируем по исходному порядку
+                cards.sort((a, b) => {
+                    const orderA = parseInt(a.getAttribute('data-original-order') || '0');
+                    const orderB = parseInt(b.getAttribute('data-original-order') || '0');
+                    return orderA - orderB;
+                });
+                
+                // Перестраиваем DOM в исходном порядке
+                cards.forEach(card => {
+                    grid.appendChild(card);
+                });
+            });
+            
+            console.log('Порядок восстановлен!');
+        }
+
+        function toggleQuizCard(card) {
+            if (!quizMode) return;
+            card.classList.add('revealed');
+        }
+
+        function answerQuiz(button, isCorrect, event) {
+            event.stopPropagation();
+            const card = button.closest('.info-card');
+            const buttons = card.querySelectorAll('.quiz-btn');
+            
+            // Вибрация в зависимости от правильности ответа
+            if (isCorrect) {
+                triggerVibration([50, 30, 50]); // Короткие вибрации для правильного ответа
+            } else {
+                triggerVibration([100, 50, 100]); // Длинные вибрации для неправильного ответа
+                card.classList.add('vibrate'); // Анимация тряски
+            }
+            
+            buttons.forEach(btn => {
+                if (btn === button) {
+                    btn.classList.add(isCorrect ? 'correct' : 'incorrect');
+                }
+                btn.disabled = true;
+                btn.style.cursor = 'default';
+            });
+            
+            card.classList.add(isCorrect ? 'correct' : 'incorrect');
+            
+            setTimeout(() => {
+                const cardContent = card.querySelector('.card-content');
+                const quizQuestion = card.querySelector('.quiz-question');
+                const quizButtons = card.querySelector('.quiz-buttons');
+                
+                if (cardContent) cardContent.style.display = 'block';
+                if (quizQuestion) quizQuestion.style.display = 'none';
+                if (quizButtons) quizButtons.style.display = 'none';
+                
+                // Убираем анимацию тряски
+                card.classList.remove('vibrate');
+            }, 1500);
+        }
+
+        // Инструкции
+        function openInstructions() {
+            document.getElementById('instructionsModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeInstructions() {
+            document.getElementById('instructionsModal').classList.remove('active');
+            document.body.style.overflow = 'auto';
+        }
+
+        function closeModal(event) {
+            if (event.target === event.currentTarget) {
+                closeInstructions();
+            }
+        }
+
+        function toggleInstruction(section) {
+            section.classList.toggle('expanded');
+            
+            // Закрываем другие секции для экономии места
+            const allSections = document.querySelectorAll('.instruction-section');
+            allSections.forEach(otherSection => {
+                if (otherSection !== section) {
+                    otherSection.classList.remove('expanded');
+                }
+            });
+            
+            // Небольшая вибрация для мобильных
+            triggerVibration([30]);
+        }
+
+        // Инициализация
+        document.addEventListener('DOMContentLoaded', function() {
+            const inputs = document.querySelectorAll('#kpi input');
+            inputs.forEach(input => {
+                input.addEventListener('input', calculateKPI);
+            });
+            calculateKPI();
+            generateTest();
+            updateStatsDisplay();
+            initSwipeNavigation();
+            
+            // Устанавливаем начальный индекс секции
+            currentSectionIndex = sections.indexOf('kpi'); // KPI активен по умолчанию
+        });
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeInstructions();
+                
+                // Выход из полноэкранного режима по Escape
+                if (isFullscreen) {
+                    toggleFullscreen();
+                }
+            }
+            
+            // Навигация стрелками на десктопе
+            if (event.key === 'ArrowLeft' && currentSectionIndex > 0) {
+                currentSectionIndex--;
+                showSection(sections[currentSectionIndex]);
+            } else if (event.key === 'ArrowRight' && currentSectionIndex < sections.length - 1) {
+                currentSectionIndex++;
+                showSection(sections[currentSectionIndex]);
+            }
+        });
+    </script>
+</body>
+</html>15
